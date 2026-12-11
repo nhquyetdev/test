@@ -32,29 +32,29 @@ textarea{width:100%;background:#0b1820;color:var(--ink);border:1px solid var(--l
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="status"><div class="big" id="stBig">Đang tải…</div><div id="stSub" style="color:var(--mute)">Kéo bất kỳ thanh nào dọc theo chiều dài. Kéo chỗ trống để xoay camera.</div></div>
+<div id="status"><div class="big" id="stBig">Loading…</div><div id="stSub" style="color:var(--mute)">Drag any block along its length. Drag an empty area to rotate the camera.</div></div>
 <div id="panel">
-  <h1>Physics Lab <button class="btn" id="bMin" title="Thu gọn">–</button></h1>
+  <h1>Physics Lab <button class="btn" id="bMin" title="Collapse panel">–</button></h1>
   <div class="body">
     <div class="row">
-      <button class="btn g" id="bRebuild">Dựng lại tháp</button>
-      <button class="btn" data-preset="easy">Dễ</button><button class="btn" data-preset="normal">Mặc định</button><button class="btn" data-preset="hard">Khó</button>
+      <button class="btn g" id="bRebuild">Rebuild Tower</button>
+      <button class="btn" data-preset="easy">Easy</button><button class="btn" data-preset="normal">Default</button><button class="btn" data-preset="hard">Hard</button>
     </div>
     <div id="sliders"></div>
     <div class="sep"></div>
-    <b>Test tự động</b>
-    <small style="display:block;color:var(--mute)">Rút thử ngẫu nhiên nhiều thanh (mỗi lần một tháp mới) rồi đếm: rút ra được / kẹt / làm sập.</small>
-    <div class="row"><select id="nTrials" class="btn"><option>12</option><option selected>24</option><option>48</option></select><button class="btn p" id="bTest">Chạy test</button></div>
+    <b>Automated Test</b>
+    <small style="display:block;color:var(--mute)">Randomly attempt to pull blocks from a newly generated tower in each trial, then count successful pulls, stuck blocks, and tower collapses.</small>
+    <div class="row"><select id="nTrials" class="btn"><option>12</option><option selected>24</option><option>48</option></select><button class="btn p" id="bTest">Run Test</button></div>
     <div class="bar" id="tBar"></div>
     <div id="test"></div>
     <div class="sep"></div>
-    <b>Đưa vào game</b>
-    <small style="display:block;color:var(--mute)">Thay dòng <code>const PHYS=…</code> ở đầu phần code trong index.html bằng dòng này:</small>
+    <b>Apply to Game</b>
+    <small style="display:block;color:var(--mute)">Replace the <code>const PHYS=…</code> line at the top of the code in index.html with this line:</small>
     <textarea id="out" readonly></textarea>
     <div class="row"><button class="btn" id="bCopy">Copy</button></div>
-    <small style="display:block;color:var(--mute)">Hoặc dán một dòng PHYS vào đây để nạp lại:</small>
+    <small style="display:block;color:var(--mute)">Or paste a PHYS line here to load its settings:</small>
     <textarea id="inp" placeholder="const PHYS={...};"></textarea>
-    <div class="row"><button class="btn" id="bLoad">Nạp</button></div>
+    <div class="row"><button class="btn" id="bLoad">Load</button></div>
   </div>
 </div>
 
@@ -69,20 +69,20 @@ const DEF={gravity:30,friction:0.35,frictionRand:0.09,sizeVar:0.1,pullForce:250,
 const PRESETS={normal:DEF,easy:{...DEF,friction:0.28,sizeVar:0.14,pullForce:320,tiltDeg:42},hard:{...DEF,friction:0.5,sizeVar:0.04,pullForce:180,tiltDeg:30,dropLimit:1}};
 // key, label, min, max, step, rebuild needed?, help
 const SL=[
- ['gravity','Trọng lực',5,80,1,0,'Cao = rơi nhanh, đổ dứt khoát. Thấp = chậm, bồng bềnh.'],
- ['friction','Ma sát',0.05,1,0.01,1,'Cao = thanh bám chặt, khó rút, dễ kéo theo cả tháp.'],
- ['frictionRand','Ma sát ngẫu nhiên thêm',0,0.4,0.01,1,'Mỗi thanh được cộng thêm 0…giá trị này.'],
- ['sizeVar','Chênh lệch độ dày thanh',0,0.3,0.005,1,'Cao = nhiều thanh lỏng (dễ rút) nhưng tháp nghiêng hơn. 0 = mọi thanh đều kẹt.'],
- ['pullForce','Lực kéo tối đa',20,1500,10,0,'Cao = kéo được cả thanh đang chịu lực (nhưng dễ làm sập).'],
- ['pullSpeed','Tốc độ kéo tối đa',1,20,0.5,0,'Thanh di chuyển nhanh nhất bao nhiêu khi kéo.'],
- ['linDamp','Cản chuyển động',0,2,0.05,1,'Cao = tháp lắc ít, đổ chậm.'],
- ['angDamp','Cản xoay',0,3,0.05,1,'Cao = thanh ít lật.'],
- ['iters','Độ chính xác solver',2,30,1,1,'Cao = tháp đứng vững hơn, tốn CPU hơn.'],
- ['tiltDeg','Góc nghiêng tính là sập (°)',10,80,1,0,'Thanh nào nghiêng quá góc này = tháp sập.'],
- ['dropLimit','Rơi bao nhiêu tầng tính là sập',0.3,4,0.1,0,'Thanh nào tụt quá số tầng này = tháp sập.']];
+ ['gravity','Gravity',5,80,1,0,'Higher = blocks fall faster and the tower collapses more decisively. Lower = slower, softer movement.'],
+ ['friction','Friction',0.05,1,0.01,1,'Higher = blocks grip each other more firmly, making them harder to pull and more likely to drag the whole tower with them.'],
+ ['frictionRand','Additional Random Friction',0,0.4,0.01,1,'Each block receives an additional random friction value between 0 and this setting.'],
+ ['sizeVar','Block Thickness Variation',0,0.3,0.005,1,'Higher = more loose blocks (easier to pull), but the tower is less stable. 0 = every block has the same thickness.'],
+ ['pullForce','Maximum Pull Force',20,1500,10,0,'Higher = more force is available to pull loaded blocks, but this also makes the tower more likely to collapse.'],
+ ['pullSpeed','Maximum Pull Speed',1,20,0.5,0,'The maximum speed at which a block moves while being pulled.'],
+ ['linDamp','Linear Damping',0,2,0.05,1,'Higher = less tower movement and slower collapses.'],
+ ['angDamp','Angular Damping',0,3,0.05,1,'Higher = blocks rotate and tip over less easily.'],
+ ['iters','Physics Solver Iterations',2,30,1,1,'Higher = more stable physics simulation, at the cost of more CPU usage.'],
+ ['tiltDeg','Tilt Angle That Triggers Collapse (°)',10,80,1,0,'If any block tilts beyond this angle, the tower is considered collapsed.'],
+ ['dropLimit','Drop Distance That Triggers Collapse (Layers)',0.3,4,0.1,0,'If any block drops farther than this number of layer heights, the tower is considered collapsed.']];
 let P={...DEF};try{const s=JSON.parse(localStorage.getItem('rg_phys')||'null');if(s)P={...DEF,...s}}catch(e){}
 function fmt(k,v){return k==='iters'||k==='gravity'||k==='tiltDeg'||k==='pullForce'?String(Math.round(v)):(+v).toFixed(k==='sizeVar'?3:2)}
-function renderSliders(){$('sliders').innerHTML=SL.map(([k,l,mi,ma,st,rb,h])=>`<div class="s"><label for="r_${k}"><span>${l}${rb?' ⟳':''}</span><b id="v_${k}">${fmt(k,P[k])}</b></label><input type="range" id="r_${k}" min="${mi}" max="${ma}" step="${st}" value="${P[k]}"><small>${h}</small></div>`).join('')+'<small style="color:var(--mute)">⟳ = tự dựng lại tháp khi đổi</small>';
+function renderSliders(){$('sliders').innerHTML=SL.map(([k,l,mi,ma,st,rb,h])=>`<div class="s"><label for="r_${k}"><span>${l}${rb?' ⟳':''}</span><b id="v_${k}">${fmt(k,P[k])}</b></label><input type="range" id="r_${k}" min="${mi}" max="${ma}" step="${st}" value="${P[k]}"><small>${h}</small></div>`).join('')+'<small style="color:var(--mute)">⟳ = changing this setting automatically rebuilds the tower</small>';
  for(const [k,,,,,rb] of SL){$('r_'+k).oninput=e=>{P[k]=+e.target.value;$('v_'+k).textContent=fmt(k,P[k]);save();if(!rb)applyLive()};$('r_'+k).onchange=()=>{if(rb)rebuild()}}}
 function save(){try{localStorage.setItem('rg_phys',JSON.stringify(P))}catch(e){}const o={};for(const k of Object.keys(DEF))o[k]=+(+P[k]).toFixed(4);$('out').value='const PHYS='+JSON.stringify(o)+';'}
 function applyLive(){if(world)world.gravity={x:0,y:-P.gravity,z:0}}
@@ -111,14 +111,14 @@ function axisOf(q){const x=1-2*(q.y*q.y+q.z*q.z),z=2*(q.x*q.z-q.w*q.y),n=Math.hy
 function hold(b,tx,tz,p){const body=b.body;body.wakeUp();const pos=body.translation(),v=body.linvel(),a=axisOf(body.rotation());const d=(tx-pos.x)*a.x+(tz-pos.z)*a.z;
  const want=Math.max(-p.pullSpeed,Math.min(p.pullSpeed,d*12)),cur=v.x*a.x+v.z*a.z,m=body.mass(),mx=m*p.pullForce*STEP;const imp=Math.max(-mx,Math.min(mx,(want-cur)*m));body.applyImpulse({x:a.x*imp,y:0,z:a.z*imp},true)}
 function checkCollapse(bl,skip,p){const upMin=Math.cos(p.tiltDeg*Math.PI/180);for(const b of bl){if(b===skip||b.gone)continue;const q=b.body.rotation(),pos=b.body.translation();const up=1-2*(q.x*q.x+q.z*q.z);
- if(up<upMin)return{b,why:'nghiêng '+Math.round(Math.acos(Math.max(-1,Math.min(1,up)))*180/Math.PI)+'°'};if(pos.y<b.layer*H+H/2-H*p.dropLimit)return{b,why:'rơi xuống'}}return null}
+ if(up<upMin)return{b,why:'tilted '+Math.round(Math.acos(Math.max(-1,Math.min(1,up)))*180/Math.PI)+'°'};if(pos.y<b.layer*H+H/2-H*p.dropLimit)return{b,why:'fell too low'}}return null}
 function isOut(b){const q=b.body.translation();return Math.max(Math.abs(q.x),Math.abs(q.z))>L/2+1.55||q.y<b.layer*H+H/2-H*.8}
 function rebuild(){for(const b of blocks)scene.remove(b.mesh);if(world)world.free();world=makeWorld(P);blocks=makeTower(world,P);
  for(const b of blocks){const tint=new THREE.Color().setHSL(.08,.45,.6+b.hy*.25+(b.fr-P.friction)*.4);b.mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:tint,roughness:.65}));b.mesh.scale.y=b.hy/(H/2);b.mesh.castShadow=b.mesh.receiveShadow=true;b.mesh.userData.b=b;scene.add(b.mesh)}
  held=null;touched=null;collapsedAt=null;outCount=0;sync();status()}
 function sync(){for(const b of blocks){if(b.gone)continue;const p=b.body.translation(),q=b.body.rotation();b.mesh.position.set(p.x,p.y,p.z);b.mesh.quaternion.set(q.x,q.y,q.z,q.w)}}
-function status(c){if(c){$('stBig').textContent='💥 SẬP';$('stBig').style.color='var(--acc)';$('stSub').textContent=`Tầng ${c.b.layer+1} ${c.why} · đã rút ${outCount} thanh · bấm "Dựng lại tháp"`}
- else{$('stBig').textContent='Tháp đứng vững';$('stBig').style.color='var(--good)';$('stSub').textContent=`Đã rút ${outCount} thanh · kéo bất kỳ thanh nào (không khóa tầng trên trong bản test)`}}
+function status(c){if(c){$('stBig').textContent='💥 COLLAPSED';$('stBig').style.color='var(--acc)';$('stSub').textContent=`Layer ${c.b.layer+1}: ${c.why} · ${outCount} block(s) removed · click "Rebuild Tower"`}
+ else{$('stBig').textContent='Tower is Stable';$('stBig').style.color='var(--good)';$('stSub').textContent=`${outCount} block(s) removed · drag any block to pull it (upper layers are not locked in this test)`}}
 
 /* drag */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let drag=null;
@@ -137,17 +137,17 @@ $('bTest').onclick=async()=>{if(testing)return;testing=true;$('bTest').disabled=
   const p0=b.body.translation(),a=axisOf(b.body.rotation()),dir=Math.random()<.5?1:-1;let res='stuck',t=0;
   for(;t<420;t++){hold(b,p0.x+a.x*4*dir,p0.z+a.z*4*dir,p);w.step();if(checkCollapse(bl,b,p)){res='collapse';break}if(isOut(b)){res='out';break}}
   r[res]++;if(res==='out')r.ticks.push(t);w.free();
-  $('test').textContent=`Đang chạy ${k+1}/${N}…`;await new Promise(f=>setTimeout(f,0))}
+  $('test').textContent=`Running ${k+1}/${N}…`;await new Promise(f=>setTimeout(f,0))}
  const pc=x=>Math.round(x/N*100);const avg=r.ticks.length?(r.ticks.reduce((a,b)=>a+b,0)/r.ticks.length/120).toFixed(1):'-';
  $('tBar').innerHTML=`<i style="width:${pc(r.out)}%;background:var(--good)"></i><i style="width:${pc(r.stuck)}%;background:#8a9aa0"></i><i style="width:${pc(r.collapse)}%;background:var(--acc)"></i>`;
- $('test').textContent=`Rút ra được: ${r.out} (${pc(r.out)}%) · trung bình ${avg}s\nKẹt (không nhúc nhích): ${r.stuck} (${pc(r.stuck)}%)\nLàm sập: ${r.collapse} (${pc(r.collapse)}%)\nGợi ý: game vui khi khoảng 40–60% rút được, 10–25% làm sập.`;
+ $('test').textContent=`Successfully pulled: ${r.out} (${pc(r.out)}%) · average ${avg}s\nStuck (did not move): ${r.stuck} (${pc(r.stuck)}%)\nTower collapsed: ${r.collapse} (${pc(r.collapse)}%)\nSuggestion: gameplay tends to feel engaging when around 40–60% of pulls succeed and 10–25% cause a collapse.`;
  testing=false;$('bTest').disabled=false};
 
 /* UI */
 $('bRebuild').onclick=rebuild;
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{P={...PRESETS[b.dataset.preset]};renderSliders();save();rebuild()});
-$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('bCopy').textContent='Đã copy!'}catch(e){$('out').select();$('bCopy').textContent='Chọn rồi Ctrl+C'}setTimeout(()=>$('bCopy').textContent='Copy',1500)};
-$('bLoad').onclick=()=>{const m=$('inp').value.match(/\{[\s\S]*\}/);if(!m)return;try{const o=JSON.parse(m[0].replace(/([{,])\s*([a-zA-Z]+)\s*:/g,'$1"$2":'));P={...DEF,...o};renderSliders();save();rebuild()}catch(e){$('inp').value='Không đọc được dòng này'}};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('bCopy').textContent='Copied!'}catch(e){$('out').select();$('bCopy').textContent='Select the text, then press Ctrl+C'}setTimeout(()=>$('bCopy').textContent='Copy',1500)};
+$('bLoad').onclick=()=>{const m=$('inp').value.match(/\{[\s\S]*\}/);if(!m)return;try{const o=JSON.parse(m[0].replace(/([{,])\s*([a-zA-Z]+)\s*:/g,'$1"$2":'));P={...DEF,...o};renderSliders();save();rebuild()}catch(e){$('inp').value='Could not parse this line'}};
 $('bMin').onclick=()=>{$('panel').classList.toggle('min');$('bMin').textContent=$('panel').classList.contains('min')?'+':'–'};
 
 await RAPIER.init();renderSliders();save();rebuild();
