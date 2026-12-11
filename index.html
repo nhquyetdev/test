@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Tower Pull — Physics Lab</title>
+<meta name="claude:search" content="A physics tuning lab for a Jenga-like block tower game. Sliders change friction, block size variation, pull force, gravity, damping and collapse thresholds; drag any block to test, run an automatic pull test, and copy the settings line into the game.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--card:rgba(14,30,40,.9);--line:rgba(255,255,255,.12);--ink:#f4ead8;--mute:#a9b7b9;--acc:#ff6b57;--wood:#e3b77d;--good:#5ee27a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#10202a;color:var(--ink);font:15px/1.4 "Baloo 2",system-ui,sans-serif}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#panel{position:fixed;top:10px;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;overflow:auto;z-index:3}
+#panel.min{bottom:auto}#panel.min .body{display:none}
+h1{font-size:22px;margin:0;color:var(--wood);display:flex;align-items:center;gap:8px}
+h1 button{margin-left:auto}
+.s{margin:8px 0 2px}.s label{display:flex;justify-content:space-between;gap:8px}.s b{color:var(--wood);font-variant-numeric:tabular-nums}
+.s small{display:block;color:var(--mute);font-size:13px;line-height:1.25}
+input[type=range]{width:100%;accent-color:var(--wood)}
+.btn{border:0;border-radius:12px;padding:7px 12px;min-height:40px;background:#2a4250;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.btn.p{background:var(--acc);color:#2a0d08}.btn.g{background:var(--wood);color:#3a2308}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sep{height:1px;background:var(--line);margin:10px 0}
+#status{position:fixed;top:10px;left:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px;z-index:2;max-width:calc(100vw - 360px)}
+#status .big{font-size:22px;font-weight:800}
+#test{font-size:14px;color:var(--mute);white-space:pre-wrap}
+textarea{width:100%;background:#0b1820;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:12px monospace;min-height:62px}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%}
+@media(max-width:700px){#status{max-width:calc(100vw - 20px);top:auto;bottom:10px}#panel{bottom:auto;max-height:55vh}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="status"><div class="big" id="stBig">Đang tải…</div><div id="stSub" style="color:var(--mute)">Kéo bất kỳ thanh nào dọc theo chiều dài. Kéo chỗ trống để xoay camera.</div></div>
+<div id="panel">
+  <h1>Physics Lab <button class="btn" id="bMin" title="Thu gọn">–</button></h1>
+  <div class="body">
+    <div class="row">
+      <button class="btn g" id="bRebuild">Dựng lại tháp</button>
+      <button class="btn" data-preset="easy">Dễ</button><button class="btn" data-preset="normal">Mặc định</button><button class="btn" data-preset="hard">Khó</button>
+    </div>
+    <div id="sliders"></div>
+    <div class="sep"></div>
+    <b>Test tự động</b>
+    <small style="display:block;color:var(--mute)">Rút thử ngẫu nhiên nhiều thanh (mỗi lần một tháp mới) rồi đếm: rút ra được / kẹt / làm sập.</small>
+    <div class="row"><select id="nTrials" class="btn"><option>12</option><option selected>24</option><option>48</option></select><button class="btn p" id="bTest">Chạy test</button></div>
+    <div class="bar" id="tBar"></div>
+    <div id="test"></div>
+    <div class="sep"></div>
+    <b>Đưa vào game</b>
+    <small style="display:block;color:var(--mute)">Thay dòng <code>const PHYS=…</code> ở đầu phần code trong index.html bằng dòng này:</small>
+    <textarea id="out" readonly></textarea>
+    <div class="row"><button class="btn" id="bCopy">Copy</button></div>
+    <small style="display:block;color:var(--mute)">Hoặc dán một dòng PHYS vào đây để nạp lại:</small>
+    <textarea id="inp" placeholder="const PHYS={...};"></textarea>
+    <div class="row"><button class="btn" id="bLoad">Nạp</button></div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js';
+const $=id=>document.getElementById(id);
+const L=3,W=1,H=0.6,LAYERS=18,STEP=1/120;
+const DEF={gravity:30,friction:0.35,frictionRand:0.09,sizeVar:0.1,pullForce:250,pullSpeed:5,linDamp:0.15,angDamp:0.4,iters:12,tiltDeg:37,dropLimit:1.2};
+const PRESETS={normal:DEF,easy:{...DEF,friction:0.28,sizeVar:0.14,pullForce:320,tiltDeg:42},hard:{...DEF,friction:0.5,sizeVar:0.04,pullForce:180,tiltDeg:30,dropLimit:1}};
+// key, label, min, max, step, rebuild needed?, help
+const SL=[
+ ['gravity','Trọng lực',5,80,1,0,'Cao = rơi nhanh, đổ dứt khoát. Thấp = chậm, bồng bềnh.'],
+ ['friction','Ma sát',0.05,1,0.01,1,'Cao = thanh bám chặt, khó rút, dễ kéo theo cả tháp.'],
+ ['frictionRand','Ma sát ngẫu nhiên thêm',0,0.4,0.01,1,'Mỗi thanh được cộng thêm 0…giá trị này.'],
+ ['sizeVar','Chênh lệch độ dày thanh',0,0.3,0.005,1,'Cao = nhiều thanh lỏng (dễ rút) nhưng tháp nghiêng hơn. 0 = mọi thanh đều kẹt.'],
+ ['pullForce','Lực kéo tối đa',20,1500,10,0,'Cao = kéo được cả thanh đang chịu lực (nhưng dễ làm sập).'],
+ ['pullSpeed','Tốc độ kéo tối đa',1,20,0.5,0,'Thanh di chuyển nhanh nhất bao nhiêu khi kéo.'],
+ ['linDamp','Cản chuyển động',0,2,0.05,1,'Cao = tháp lắc ít, đổ chậm.'],
+ ['angDamp','Cản xoay',0,3,0.05,1,'Cao = thanh ít lật.'],
+ ['iters','Độ chính xác solver',2,30,1,1,'Cao = tháp đứng vững hơn, tốn CPU hơn.'],
+ ['tiltDeg','Góc nghiêng tính là sập (°)',10,80,1,0,'Thanh nào nghiêng quá góc này = tháp sập.'],
+ ['dropLimit','Rơi bao nhiêu tầng tính là sập',0.3,4,0.1,0,'Thanh nào tụt quá số tầng này = tháp sập.']];
+let P={...DEF};try{const s=JSON.parse(localStorage.getItem('rg_phys')||'null');if(s)P={...DEF,...s}}catch(e){}
+function fmt(k,v){return k==='iters'||k==='gravity'||k==='tiltDeg'||k==='pullForce'?String(Math.round(v)):(+v).toFixed(k==='sizeVar'?3:2)}
+function renderSliders(){$('sliders').innerHTML=SL.map(([k,l,mi,ma,st,rb,h])=>`<div class="s"><label for="r_${k}"><span>${l}${rb?' ⟳':''}</span><b id="v_${k}">${fmt(k,P[k])}</b></label><input type="range" id="r_${k}" min="${mi}" max="${ma}" step="${st}" value="${P[k]}"><small>${h}</small></div>`).join('')+'<small style="color:var(--mute)">⟳ = tự dựng lại tháp khi đổi</small>';
+ for(const [k,,,,,rb] of SL){$('r_'+k).oninput=e=>{P[k]=+e.target.value;$('v_'+k).textContent=fmt(k,P[k]);save();if(!rb)applyLive()};$('r_'+k).onchange=()=>{if(rb)rebuild()}}}
+function save(){try{localStorage.setItem('rg_phys',JSON.stringify(P))}catch(e){}const o={};for(const k of Object.keys(DEF))o[k]=+(+P[k]).toFixed(4);$('out').value='const PHYS='+JSON.stringify(o)+';'}
+function applyLive(){if(world)world.gravity={x:0,y:-P.gravity,z:0}}
+
+/* scene */
+const cv=$('cv');const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#10202a');
+const cam=new THREE.PerspectiveCamera(45,1,.1,200);cam.position.set(-14,13,16);
+const controls=new OrbitControls(cam,cv);controls.target.set(0,5,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;
+scene.add(new THREE.HemisphereLight('#ffe9c9','#20343c',.9));
+const sun=new THREE.DirectionalLight('#fff1dc',2.2);sun.position.set(10,22,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:16,bottom:-6});sun.shadow.camera.updateProjectionMatrix();scene.add(sun);
+const table=new THREE.Mesh(new THREE.CylinderGeometry(9,9,1,64),new THREE.MeshStandardMaterial({color:'#1f4a4a',roughness:.95}));table.position.y=-.5;table.receiveShadow=true;scene.add(table);
+const geo=new THREE.BoxGeometry(L,H,W);
+function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+
+/* physics */
+let world=null,blocks=[],held=null,touched=null,collapsedAt=null,outCount=0,acc=0;
+const Q0={x:0,y:0,z:0,w:1},Q1={x:0,y:Math.SQRT1_2,z:0,w:Math.SQRT1_2};
+function makeWorld(p){const w=new RAPIER.World({x:0,y:-p.gravity,z:0});w.timestep=STEP;try{w.integrationParameters.numSolverIterations=Math.round(p.iters)}catch(e){}
+ w.createCollider(RAPIER.ColliderDesc.cylinder(.5,9).setFriction(.8),w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0)));return w}
+function makeTower(w,p,rnd=Math.random){const bl=[];let yb=0;for(let l=0;l<LAYERS;l++){let mx=0;const o=l%2;for(let s=0;s<3;s++){const hy=H/2*(1+(rnd()-.5)*p.sizeVar);mx=Math.max(mx,hy);const off=(s-1)*W;
+ const body=w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o?off:0,yb+hy+.002,o?0:off).setRotation(o?Q1:Q0).setLinearDamping(p.linDamp).setAngularDamping(p.angDamp));
+ const fr=p.friction+rnd()*p.frictionRand;w.createCollider(RAPIER.ColliderDesc.cuboid(L/2,hy,W/2).setFriction(fr).setRestitution(0).setDensity(1),body);bl.push({layer:l,slot:s,hy,fr,body})}yb+=mx*2+.004}
+ for(let i=0;i<300;i++)w.step();return bl}
+function axisOf(q){const x=1-2*(q.y*q.y+q.z*q.z),z=2*(q.x*q.z-q.w*q.y),n=Math.hypot(x,z)||1;return{x:x/n,z:z/n}}
+function hold(b,tx,tz,p){const body=b.body;body.wakeUp();const pos=body.translation(),v=body.linvel(),a=axisOf(body.rotation());const d=(tx-pos.x)*a.x+(tz-pos.z)*a.z;
+ const want=Math.max(-p.pullSpeed,Math.min(p.pullSpeed,d*12)),cur=v.x*a.x+v.z*a.z,m=body.mass(),mx=m*p.pullForce*STEP;const imp=Math.max(-mx,Math.min(mx,(want-cur)*m));body.applyImpulse({x:a.x*imp,y:0,z:a.z*imp},true)}
+function checkCollapse(bl,skip,p){const upMin=Math.cos(p.tiltDeg*Math.PI/180);for(const b of bl){if(b===skip||b.gone)continue;const q=b.body.rotation(),pos=b.body.translation();const up=1-2*(q.x*q.x+q.z*q.z);
+ if(up<upMin)return{b,why:'nghiêng '+Math.round(Math.acos(Math.max(-1,Math.min(1,up)))*180/Math.PI)+'°'};if(pos.y<b.layer*H+H/2-H*p.dropLimit)return{b,why:'rơi xuống'}}return null}
+function isOut(b){const q=b.body.translation();return Math.max(Math.abs(q.x),Math.abs(q.z))>L/2+1.55||q.y<b.layer*H+H/2-H*.8}
+function rebuild(){for(const b of blocks)scene.remove(b.mesh);if(world)world.free();world=makeWorld(P);blocks=makeTower(world,P);
+ for(const b of blocks){const tint=new THREE.Color().setHSL(.08,.45,.6+b.hy*.25+(b.fr-P.friction)*.4);b.mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:tint,roughness:.65}));b.mesh.scale.y=b.hy/(H/2);b.mesh.castShadow=b.mesh.receiveShadow=true;b.mesh.userData.b=b;scene.add(b.mesh)}
+ held=null;touched=null;collapsedAt=null;outCount=0;sync();status()}
+function sync(){for(const b of blocks){if(b.gone)continue;const p=b.body.translation(),q=b.body.rotation();b.mesh.position.set(p.x,p.y,p.z);b.mesh.quaternion.set(q.x,q.y,q.z,q.w)}}
+function status(c){if(c){$('stBig').textContent='💥 SẬP';$('stBig').style.color='var(--acc)';$('stSub').textContent=`Tầng ${c.b.layer+1} ${c.why} · đã rút ${outCount} thanh · bấm "Dựng lại tháp"`}
+ else{$('stBig').textContent='Tháp đứng vững';$('stBig').style.color='var(--good)';$('stSub').textContent=`Đã rút ${outCount} thanh · kéo bất kỳ thanh nào (không khóa tầng trên trong bản test)`}}
+
+/* drag */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let drag=null;
+function pick(e){ndc.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(ndc,cam);const h=ray.intersectObjects(blocks.filter(b=>!b.gone).map(b=>b.mesh))[0];return h?h.object.userData.b:null}
+function scr(v){const p=v.clone().project(cam);return{x:(p.x+1)/2*innerWidth,y:(1-p.y)/2*innerHeight}}
+cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=pick(e);if(!b)return;controls.enabled=false;cv.setPointerCapture(e.pointerId);
+ const q=b.mesh.quaternion,a=new THREE.Vector3(1,0,0).applyQuaternion(q).setY(0).normalize(),c0=b.mesh.position.clone(),s0=scr(c0),s1=scr(c0.clone().add(a)),sv={x:s1.x-s0.x,y:s1.y-s0.y};
+ drag={b,a,c0,mx:e.clientX,my:e.clientY,sv,len2:sv.x*sv.x+sv.y*sv.y};held={b,tx:c0.x,tz:c0.z};touched=b},{capture:true});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.mx,dy=e.clientY-drag.my;let s;if(drag.len2>225)s=(dx*drag.sv.x+dy*drag.sv.y)/drag.len2;else s=dy/60;s=Math.max(-5,Math.min(5,s));held.tx=drag.c0.x+drag.a.x*s;held.tz=drag.c0.z+drag.a.z*s});
+const end=()=>{drag=null;held=null;controls.enabled=true};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+
+/* auto test (separate worlds, chunked so the page stays responsive) */
+let testing=false;
+$('bTest').onclick=async()=>{if(testing)return;testing=true;$('bTest').disabled=true;const N=+$('nTrials').value;const r={out:0,stuck:0,collapse:0,ticks:[]};const p={...P};
+ for(let k=0;k<N;k++){const w=makeWorld(p),bl=makeTower(w,p);const layer=1+Math.floor(Math.random()*(LAYERS-3)),slot=Math.floor(Math.random()*3);const b=bl.find(x=>x.layer===layer&&x.slot===slot);
+  const p0=b.body.translation(),a=axisOf(b.body.rotation()),dir=Math.random()<.5?1:-1;let res='stuck',t=0;
+  for(;t<420;t++){hold(b,p0.x+a.x*4*dir,p0.z+a.z*4*dir,p);w.step();if(checkCollapse(bl,b,p)){res='collapse';break}if(isOut(b)){res='out';break}}
+  r[res]++;if(res==='out')r.ticks.push(t);w.free();
+  $('test').textContent=`Đang chạy ${k+1}/${N}…`;await new Promise(f=>setTimeout(f,0))}
+ const pc=x=>Math.round(x/N*100);const avg=r.ticks.length?(r.ticks.reduce((a,b)=>a+b,0)/r.ticks.length/120).toFixed(1):'-';
+ $('tBar').innerHTML=`<i style="width:${pc(r.out)}%;background:var(--good)"></i><i style="width:${pc(r.stuck)}%;background:#8a9aa0"></i><i style="width:${pc(r.collapse)}%;background:var(--acc)"></i>`;
+ $('test').textContent=`Rút ra được: ${r.out} (${pc(r.out)}%) · trung bình ${avg}s\nKẹt (không nhúc nhích): ${r.stuck} (${pc(r.stuck)}%)\nLàm sập: ${r.collapse} (${pc(r.collapse)}%)\nGợi ý: game vui khi khoảng 40–60% rút được, 10–25% làm sập.`;
+ testing=false;$('bTest').disabled=false};
+
+/* UI */
+$('bRebuild').onclick=rebuild;
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{P={...PRESETS[b.dataset.preset]};renderSliders();save();rebuild()});
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('bCopy').textContent='Đã copy!'}catch(e){$('out').select();$('bCopy').textContent='Chọn rồi Ctrl+C'}setTimeout(()=>$('bCopy').textContent='Copy',1500)};
+$('bLoad').onclick=()=>{const m=$('inp').value.match(/\{[\s\S]*\}/);if(!m)return;try{const o=JSON.parse(m[0].replace(/([{,])\s*([a-zA-Z]+)\s*:/g,'$1"$2":'));P={...DEF,...o};renderSliders();save();rebuild()}catch(e){$('inp').value='Không đọc được dòng này'}};
+$('bMin').onclick=()=>{$('panel').classList.toggle('min');$('bMin').textContent=$('panel').classList.contains('min')?'+':'–'};
+
+await RAPIER.init();renderSliders();save();rebuild();
+const clock=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);acc+=dt;let n=0;
+ while(acc>=STEP&&n<6){if(held&&!held.b.gone)hold(held.b,held.tx,held.tz,P);world.step();acc-=STEP;n++}if(n>=6)acc=0;
+ if(touched&&!touched.gone&&isOut(touched)){touched.gone=true;world.removeRigidBody(touched.body);scene.remove(touched.mesh);world.forEachRigidBody(r=>r.wakeUp());if(held&&held.b===touched)held=null;touched=null;outCount++;if(!collapsedAt)status()}
+ sync();if(!collapsedAt){const c=checkCollapse(blocks,touched,P);if(c){collapsedAt=c;status(c)}}
+ for(const b of blocks)if(!b.gone)b.mesh.material.emissive.set(held&&held.b===b?'#ff6b57':collapsedAt&&collapsedAt.b===b?'#ff0000':'#000').multiplyScalar(held&&held.b===b?.5:collapsedAt&&collapsedAt.b===b?.6:0);
+ controls.update();renderer.render(scene,cam)})();
+</script>
+</body>
+</html>
