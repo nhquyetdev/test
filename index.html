@@ -4,57 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Tower Pull — Physics Lab</title>
-<meta name="claude:search" content="A physics tuning lab for a Jenga-like block tower game. Sliders change friction, block size variation, pull force, gravity, damping and collapse thresholds; drag any block to test, run an automatic pull test, and copy the settings line into the game.">
+<meta name="claude:search" content="A physics tuning lab for a Jenga-like block tower game. Sliders change gravity, friction, loose blocks, pull force, contact stiffness, speed limits and collapse thresholds; drag any block to test, run an automatic pull test, and copy the settings line into the game. English and Vietnamese.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--card:rgba(14,30,40,.9);--line:rgba(255,255,255,.12);--ink:#f4ead8;--mute:#a9b7b9;--acc:#ff6b57;--wood:#e3b77d;--good:#5ee27a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#10202a;color:var(--ink);font:15px/1.4 "Baloo 2",system-ui,sans-serif}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#panel{position:fixed;top:10px;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;overflow:auto;z-index:3}
+#panel{position:fixed;top:10px;right:10px;bottom:10px;width:min(340px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;overflow:auto;z-index:3}
 #panel.min{bottom:auto}#panel.min .body{display:none}
-h1{font-size:22px;margin:0;color:var(--wood);display:flex;align-items:center;gap:8px}
-h1 button{margin-left:auto}
+h1{font-size:22px;margin:0;color:var(--wood);display:flex;align-items:center;gap:6px}
+h1 .sp{margin-left:auto}
 .s{margin:8px 0 2px}.s label{display:flex;justify-content:space-between;gap:8px}.s b{color:var(--wood);font-variant-numeric:tabular-nums}
-.s small{display:block;color:var(--mute);font-size:13px;line-height:1.25}
+small,.mute{display:block;color:var(--mute);font-size:13px;line-height:1.25}
 input[type=range]{width:100%;accent-color:var(--wood)}
 .btn{border:0;border-radius:12px;padding:7px 12px;min-height:40px;background:#2a4250;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
-.btn.p{background:var(--acc);color:#2a0d08}.btn.g{background:var(--wood);color:#3a2308}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.btn.p{background:var(--acc);color:#2a0d08}.btn.g{background:var(--wood);color:#3a2308}.btn:disabled{opacity:.5}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
 .sep{height:1px;background:var(--line);margin:10px 0}
-#status{position:fixed;top:10px;left:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px;z-index:2;max-width:calc(100vw - 360px)}
+#status{position:fixed;top:10px;left:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px;z-index:2;max-width:calc(100vw - 370px)}
 #status .big{font-size:22px;font-weight:800}
 #test{font-size:14px;color:var(--mute);white-space:pre-wrap}
 textarea{width:100%;background:#0b1820;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:12px monospace;min-height:62px}
-.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0;background:#0b1820}.bar i{display:block;height:100%}
 @media(max-width:700px){#status{max-width:calc(100vw - 20px);top:auto;bottom:10px}#panel{bottom:auto;max-height:55vh}}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="status"><div class="big" id="stBig">Loading…</div><div id="stSub" style="color:var(--mute)">Drag any block along its length. Drag an empty area to rotate the camera.</div></div>
+<div id="status"><div class="big" id="stBig">…</div><div id="stSub" class="mute"></div></div>
 <div id="panel">
-  <h1>Physics Lab <button class="btn" id="bMin" title="Collapse panel">–</button></h1>
+  <h1>Physics Lab <span class="sp"></span><button class="btn" id="bLang">EN</button><button class="btn" id="bMin">–</button></h1>
   <div class="body">
     <div class="row">
-      <button class="btn g" id="bRebuild">Rebuild Tower</button>
-      <button class="btn" data-preset="easy">Easy</button><button class="btn" data-preset="normal">Default</button><button class="btn" data-preset="hard">Hard</button>
+      <button class="btn g" id="bRebuild" data-i="rebuild"></button>
+      <button class="btn" data-preset="easy" data-i="easy"></button><button class="btn" data-preset="normal" data-i="normal"></button><button class="btn" data-preset="hard" data-i="hard"></button>
     </div>
+    <label class="row" style="margin:4px 0"><input type="checkbox" id="cLoose"> <span data-i="showLoose"></span></label>
     <div id="sliders"></div>
     <div class="sep"></div>
-    <b>Automated Test</b>
-    <small style="display:block;color:var(--mute)">Randomly attempt to pull blocks from a newly generated tower in each trial, then count successful pulls, stuck blocks, and tower collapses.</small>
-    <div class="row"><select id="nTrials" class="btn"><option>12</option><option selected>24</option><option>48</option></select><button class="btn p" id="bTest">Run Test</button></div>
+    <b data-i="autoTitle"></b>
+    <small data-i="autoHelp"></small>
+    <div class="row"><select id="nTrials" class="btn"><option>12</option><option selected>24</option><option>48</option></select><button class="btn p" id="bTest" data-i="run"></button></div>
     <div class="bar" id="tBar"></div>
     <div id="test"></div>
     <div class="sep"></div>
-    <b>Apply to Game</b>
-    <small style="display:block;color:var(--mute)">Replace the <code>const PHYS=…</code> line at the top of the code in index.html with this line:</small>
+    <b data-i="toGame"></b>
+    <small data-i="toGameHelp"></small>
     <textarea id="out" readonly></textarea>
-    <div class="row"><button class="btn" id="bCopy">Copy</button></div>
-    <small style="display:block;color:var(--mute)">Or paste a PHYS line here to load its settings:</small>
+    <div class="row"><button class="btn" id="bCopy" data-i="copy"></button></div>
+    <small data-i="loadHelp"></small>
     <textarea id="inp" placeholder="const PHYS={...};"></textarea>
-    <div class="row"><button class="btn" id="bLoad">Load</button></div>
+    <div class="row"><button class="btn" id="bLoad" data-i="load"></button></div>
   </div>
 </div>
 
@@ -64,99 +65,129 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js';
 const $=id=>document.getElementById(id);
-const L=3,W=1,H=0.6,LAYERS=18,STEP=1/120;
-const DEF={gravity:30,friction:0.35,frictionRand:0.09,sizeVar:0.1,pullForce:250,pullSpeed:5,linDamp:0.15,angDamp:0.4,iters:12,tiltDeg:37,dropLimit:1.2};
-const PRESETS={normal:DEF,easy:{...DEF,friction:0.28,sizeVar:0.14,pullForce:320,tiltDeg:42},hard:{...DEF,friction:0.5,sizeVar:0.04,pullForce:180,tiltDeg:30,dropLimit:1}};
-// key, label, min, max, step, rebuild needed?, help
-const SL=[
- ['gravity','Gravity',5,80,1,0,'Higher = blocks fall faster and the tower collapses more decisively. Lower = slower, softer movement.'],
- ['friction','Friction',0.05,1,0.01,1,'Higher = blocks grip each other more firmly, making them harder to pull and more likely to drag the whole tower with them.'],
- ['frictionRand','Additional Random Friction',0,0.4,0.01,1,'Each block receives an additional random friction value between 0 and this setting.'],
- ['sizeVar','Block Thickness Variation',0,0.3,0.005,1,'Higher = more loose blocks (easier to pull), but the tower is less stable. 0 = every block has the same thickness.'],
- ['pullForce','Maximum Pull Force',20,1500,10,0,'Higher = more force is available to pull loaded blocks, but this also makes the tower more likely to collapse.'],
- ['pullSpeed','Maximum Pull Speed',1,20,0.5,0,'The maximum speed at which a block moves while being pulled.'],
- ['linDamp','Linear Damping',0,2,0.05,1,'Higher = less tower movement and slower collapses.'],
- ['angDamp','Angular Damping',0,3,0.05,1,'Higher = blocks rotate and tip over less easily.'],
- ['iters','Physics Solver Iterations',2,30,1,1,'Higher = more stable physics simulation, at the cost of more CPU usage.'],
- ['tiltDeg','Tilt Angle That Triggers Collapse (°)',10,80,1,0,'If any block tilts beyond this angle, the tower is considered collapsed.'],
- ['dropLimit','Drop Distance That Triggers Collapse (Layers)',0.3,4,0.1,0,'If any block drops farther than this number of layer heights, the tower is considered collapsed.']];
-let P={...DEF};try{const s=JSON.parse(localStorage.getItem('rg_phys')||'null');if(s)P={...DEF,...s}}catch(e){}
-function fmt(k,v){return k==='iters'||k==='gravity'||k==='tiltDeg'||k==='pullForce'?String(Math.round(v)):(+v).toFixed(k==='sizeVar'?3:2)}
-function renderSliders(){$('sliders').innerHTML=SL.map(([k,l,mi,ma,st,rb,h])=>`<div class="s"><label for="r_${k}"><span>${l}${rb?' ⟳':''}</span><b id="v_${k}">${fmt(k,P[k])}</b></label><input type="range" id="r_${k}" min="${mi}" max="${ma}" step="${st}" value="${P[k]}"><small>${h}</small></div>`).join('')+'<small style="color:var(--mute)">⟳ = changing this setting automatically rebuilds the tower</small>';
- for(const [k,,,,,rb] of SL){$('r_'+k).oninput=e=>{P[k]=+e.target.value;$('v_'+k).textContent=fmt(k,P[k]);save();if(!rb)applyLive()};$('r_'+k).onchange=()=>{if(rb)rebuild()}}}
-function save(){try{localStorage.setItem('rg_phys',JSON.stringify(P))}catch(e){}const o={};for(const k of Object.keys(DEF))o[k]=+(+P[k]).toFixed(4);$('out').value='const PHYS='+JSON.stringify(o)+';'}
-function applyLive(){if(world)world.gravity={x:0,y:-P.gravity,z:0}}
 
-/* scene */
+/* ---------- language ---------- */
+const TX={
+vi:{rebuild:'Dựng lại tháp',easy:'Dễ',normal:'Mặc định',hard:'Khó',showLoose:'Tô xanh các thanh lỏng',autoTitle:'Test tự động',autoHelp:'Rút thử ngẫu nhiên nhiều thanh (mỗi lần một tháp mới) rồi đếm: rút ra được / kẹt / làm sập.',run:'Chạy test',
+ toGame:'Đưa vào game',toGameHelp:'Thay dòng const PHYS=… ở đầu phần code trong index.html bằng dòng này:',copy:'Copy',copied:'Đã copy!',copyFail:'Chọn rồi Ctrl+C',loadHelp:'Hoặc dán một dòng PHYS vào đây để nạp lại:',load:'Nạp',loadErr:'Không đọc được dòng này',
+ loading:'Đang tải…',ok:'Tháp đứng vững',okSub:'Đã rút {0} thanh · kéo bất kỳ thanh nào dọc theo chiều dài (bản test không khóa tầng trên) · kéo chỗ trống để xoay',crash:'💥 SẬP',crashSub:'Tầng {0} {1} · đã rút {2} thanh · bấm "Dựng lại tháp"',tilt:'nghiêng {0}°',drop:'rơi xuống',
+ running:'Đang chạy {0}/{1}…',res:'Rút ra được: {0} ({1}%) · trung bình {2}s\nKẹt (không nhúc nhích): {3} ({4}%)\nLàm sập: {5} ({6}%)\nGợi ý: vui nhất khi ~40–60% rút được và 10–25% làm sập.',rebuildNote:'⟳ = tự dựng lại tháp khi đổi'},
+en:{rebuild:'Rebuild tower',easy:'Easy',normal:'Default',hard:'Hard',showLoose:'Highlight loose blocks in green',autoTitle:'Auto test',autoHelp:'Pulls random blocks (a fresh tower each time) and counts: came out / stuck / toppled the tower.',run:'Run test',
+ toGame:'Use in the game',toGameHelp:'Replace the const PHYS=… line near the top of the code in index.html with this line:',copy:'Copy',copied:'Copied!',copyFail:'Select it, then Ctrl+C',loadHelp:'Or paste a PHYS line here to load it:',load:'Load',loadErr:"Couldn't read that line",
+ loading:'Loading…',ok:'Tower is standing',okSub:'{0} blocks pulled · drag any block along its length (top layers are not locked here) · drag empty space to orbit',crash:'💥 COLLAPSED',crashSub:'Layer {0} {1} · {2} blocks pulled · press "Rebuild tower"',tilt:'tilted {0}°',drop:'dropped',
+ running:'Running {0}/{1}…',res:'Came out: {0} ({1}%) · avg {2}s\nStuck (would not move): {3} ({4}%)\nToppled the tower: {5} ({6}%)\nTip: most fun at ~40–60% out and 10–25% toppled.',rebuildNote:'⟳ = rebuilds the tower when changed'}};
+let lang='vi';try{lang=localStorage.getItem('rg_lab_lang')||'vi'}catch(e){}
+const t=(k,...a)=>{let s=TX[lang][k]??k;a.forEach((v,i)=>s=s.replace('{'+i+'}',v));return s};
+// key, min, max, step, rebuild?, [vi label, vi help], [en label, en help]
+const SL=[
+ ['gravity',20,160,5,0,['Trọng lực','Cao = rơi nhanh, đổ dứt khoát. Thấp = chậm, bồng bềnh. Trên ~150 solver bắt đầu rung.'],['Gravity','High = falls fast and decisively. Low = slow, floaty. Above ~150 the solver starts to jitter.']],
+ ['friction',0.05,1,0.01,1,['Ma sát','Cao = thanh bám chặt, khó rút, dễ kéo theo cả tháp.'],['Friction','High = blocks grip hard, are hard to pull and drag the tower along.']],
+ ['frictionRand',0,0.3,0.01,1,['Ma sát ngẫu nhiên thêm','Mỗi thanh được cộng thêm từ 0 tới giá trị này.'],['Extra random friction','Each block gets 0 up to this much added.']],
+ ['looseMid',0,1,0.05,1,['Tỉ lệ tầng có thanh GIỮA lỏng','Thanh giữa mỏng hơn chút → rút dễ, tháp vẫn vững.'],['Layers with a loose MIDDLE block','The middle block is slightly thinner → easy to pull, tower stays solid.']],
+ ['looseSide',0,1,0.05,1,['Tỉ lệ tầng có thanh BÊN lỏng','Một thanh bên mỏng hơn. Tổng 2 tỉ lệ này nên ≤ 1.'],['Layers with a loose SIDE block','One side block is thinner. Keep both rates summed ≤ 1.']],
+ ['looseGap',0.005,0.08,0.005,1,['Thanh lỏng mỏng hơn bao nhiêu','Lớn = lỏng hẳn (thấy khe). Nhỏ = chỉ hơi lỏng.'],['How much thinner loose blocks are','Large = clearly loose (visible gap). Small = barely loose.']],
+ ['pullForce',2,40,0.5,0,['Lực kéo tối đa (× trọng lượng thanh)','Cao = kéo được cả thanh đang chịu lực (nhưng dễ làm sập).'],['Max pull force (× block weight)','High = can drag out loaded blocks too (but easier to topple).']],
+ ['pullSpeed',1,20,0.5,0,['Tốc độ kéo tối đa','Thanh di chuyển nhanh nhất bao nhiêu khi kéo.'],['Max pull speed','How fast a held block can move.']],
+ ['linDamp',0,2,0.05,1,['Cản chuyển động','Cao = tháp lắc ít, đổ chậm.'],['Linear damping','High = less sway, slower falls.']],
+ ['angDamp',0,3,0.05,1,['Cản xoay','Cao = thanh ít lật.'],['Angular damping','High = blocks tumble less.']],
+ ['iters',4,30,1,1,['Độ chính xác solver','Cao = tháp vững hơn, tốn CPU hơn.'],['Solver accuracy','High = steadier tower, more CPU.']],
+ ['stiffness',0.3,0.8,0.05,1,['Độ cứng va chạm','Thấp = hơi mềm. Cao = cứng hơn, nhưng trên ~0.75 các thanh đổ đè nhau sẽ bị bắn tung.'],['Contact stiffness','Low = a bit soft. High = stiffer, but above ~0.75 falling blocks get blasted apart.']],
+ ['maxSpeed',10,120,5,0,['Giới hạn tốc độ','Không thanh nào nhanh hơn mức này (chống lỗi bắn tung).'],['Speed limit','No block moves faster than this (stops blow-ups).']],
+ ['maxUp',1,40,1,0,['Giới hạn bật lên','Tốc độ bay lên tối đa. Thấp = thanh không bị hất tung lên trời.'],['Upward speed limit','Max upward speed. Low = blocks never get flung into the sky.']],
+ ['maxSpin',2,60,1,0,['Giới hạn tốc độ xoay','Thanh không xoay tít quá mức này.'],['Spin limit','Blocks never spin faster than this.']],
+ ['tiltDeg',10,80,1,0,['Góc nghiêng tính là sập (°)','Thanh nào nghiêng quá góc này = tháp sập.'],['Tilt that counts as collapse (°)','Any block tilted past this = collapse.']],
+ ['dropLimit',0.3,4,0.1,0,['Rơi bao nhiêu tầng tính là sập','Thanh nào tụt quá số tầng này = tháp sập.'],['Drop (layers) that counts as collapse','Any block that sinks more than this = collapse.']]];
+function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));$('bLang').textContent=lang==='vi'?'EN':'VI';renderSliders();status(collapsedAt)}
+$('bLang').onclick=()=>{lang=lang==='vi'?'en':'vi';try{localStorage.setItem('rg_lab_lang',lang)}catch(e){}applyLang();if(lastTest)showTest(lastTest)};
+
+/* ---------- settings ---------- */
+const L=3,W=1,H=0.6,LAYERS=18,STEP=1/240;
+const DEF={gravity:120,friction:0.4,frictionRand:0.05,looseMid:0.35,looseSide:0.25,looseGap:0.02,pullForce:10,pullSpeed:5,linDamp:0.15,angDamp:0.4,iters:16,stiffness:0.6,maxSpeed:40,maxUp:8,maxSpin:20,tiltDeg:37,dropLimit:1.2};
+const PRESETS={normal:DEF,easy:{...DEF,friction:0.32,looseMid:0.5,looseSide:0.3,pullForce:12,tiltDeg:42},hard:{...DEF,friction:0.5,looseMid:0.25,looseSide:0.15,pullForce:8,tiltDeg:30,dropLimit:1}};
+let P={...DEF};try{const s=JSON.parse(localStorage.getItem('rg_phys3')||'null');if(s)P={...DEF,...s}}catch(e){}
+function fmt(k,v){return ['iters','gravity','tiltDeg','maxSpeed','maxUp','maxSpin'].includes(k)?String(Math.round(v)):k==='pullForce'?(+v).toFixed(1):(+v).toFixed(k==='looseGap'?3:2)}
+function renderSliders(){const li=lang==='vi'?5:6;$('sliders').innerHTML=SL.map(r=>{const[k,mi,ma,st,rb]=r,[l,h]=r[li];return`<div class="s"><label for="r_${k}"><span>${l}${rb?' ⟳':''}</span><b id="v_${k}">${fmt(k,P[k])}</b></label><input type="range" id="r_${k}" min="${mi}" max="${ma}" step="${st}" value="${P[k]}"><small>${h}</small></div>`}).join('')+`<small>${t('rebuildNote')}</small>`;
+ for(const [k,,,,rb] of SL){$('r_'+k).oninput=e=>{P[k]=+e.target.value;$('v_'+k).textContent=fmt(k,P[k]);save();if(!rb&&world)world.gravity={x:0,y:-P.gravity,z:0}};$('r_'+k).onchange=()=>{if(rb)rebuild()}}}
+function save(){try{localStorage.setItem('rg_phys3',JSON.stringify(P))}catch(e){}const o={};for(const k of Object.keys(DEF))o[k]=+(+P[k]).toFixed(4);$('out').value='const PHYS='+JSON.stringify(o)+';'}
+
+/* ---------- scene ---------- */
 const cv=$('cv');const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#10202a');
-const cam=new THREE.PerspectiveCamera(45,1,.1,200);cam.position.set(-14,13,16);
+const cam=new THREE.PerspectiveCamera(45,1,.1,300);cam.position.set(-14,13,16);
 const controls=new OrbitControls(cam,cv);controls.target.set(0,5,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;
 scene.add(new THREE.HemisphereLight('#ffe9c9','#20343c',.9));
-const sun=new THREE.DirectionalLight('#fff1dc',2.2);sun.position.set(10,22,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:16,bottom:-6});sun.shadow.camera.updateProjectionMatrix();scene.add(sun);
-const table=new THREE.Mesh(new THREE.CylinderGeometry(9,9,1,64),new THREE.MeshStandardMaterial({color:'#1f4a4a',roughness:.95}));table.position.y=-.5;table.receiveShadow=true;scene.add(table);
+const sun=new THREE.DirectionalLight('#fff1dc',2.2);sun.position.set(10,22,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:16,bottom:-8});sun.shadow.camera.updateProjectionMatrix();scene.add(sun);
+const table=new THREE.Mesh(new THREE.BoxGeometry(18,1,18),new THREE.MeshStandardMaterial({color:'#1f4a4a',roughness:.95}));table.position.y=-.5;table.receiveShadow=true;scene.add(table);
 const geo=new THREE.BoxGeometry(L,H,W);
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 
-/* physics */
+/* ---------- physics ---------- */
 let world=null,blocks=[],held=null,touched=null,collapsedAt=null,outCount=0,acc=0;
 const Q0={x:0,y:0,z:0,w:1},Q1={x:0,y:Math.SQRT1_2,z:0,w:Math.SQRT1_2};
-function makeWorld(p){const w=new RAPIER.World({x:0,y:-p.gravity,z:0});w.timestep=STEP;try{w.integrationParameters.numSolverIterations=Math.round(p.iters)}catch(e){}
- w.createCollider(RAPIER.ColliderDesc.cylinder(.5,9).setFriction(.8),w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0)));return w}
-function makeTower(w,p,rnd=Math.random){const bl=[];let yb=0;for(let l=0;l<LAYERS;l++){let mx=0;const o=l%2;for(let s=0;s<3;s++){const hy=H/2*(1+(rnd()-.5)*p.sizeVar);mx=Math.max(mx,hy);const off=(s-1)*W;
- const body=w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o?off:0,yb+hy+.002,o?0:off).setRotation(o?Q1:Q0).setLinearDamping(p.linDamp).setAngularDamping(p.angDamp));
- const fr=p.friction+rnd()*p.frictionRand;w.createCollider(RAPIER.ColliderDesc.cuboid(L/2,hy,W/2).setFriction(fr).setRestitution(0).setDensity(1),body);bl.push({layer:l,slot:s,hy,fr,body})}yb+=mx*2+.004}
- for(let i=0;i<300;i++)w.step();return bl}
+function makeWorld(p){const w=new RAPIER.World({x:0,y:-p.gravity,z:0});w.timestep=STEP;try{w.integrationParameters.numSolverIterations=Math.round(p.iters);w.integrationParameters.erp=p.stiffness}catch(e){}
+ // flat box table: box-vs-box contacts are stable (a cylinder/hull table made blocks fly off)
+ w.createCollider(RAPIER.ColliderDesc.cuboid(9,.5,9).setFriction(.8),w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.5,0)));return w}
+function makeTower(w,p,rnd=Math.random){const bl=[];let yb=0;for(let l=0;l<LAYERS;l++){const o=l%2;const r=rnd();const thin=r<p.looseMid?1:r<p.looseMid+p.looseSide?(rnd()<.5?0:2):-1;
+ for(let s=0;s<3;s++){const hy=H/2*(s===thin?1-p.looseGap:1);const off=(s-1)*W;
+  const body=w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o?off:0,yb+hy,o?0:off).setRotation(o?Q1:Q0).setLinearDamping(p.linDamp).setAngularDamping(p.angDamp));
+  const fr=p.friction+rnd()*p.frictionRand;w.createCollider(RAPIER.ColliderDesc.cuboid(L/2,hy,W/2).setFriction(fr).setRestitution(0).setDensity(1),body);bl.push({layer:l,slot:s,hy,fr,loose:s===thin,body})}yb+=H}
+ for(let i=0;i<480;i++)step(w,p);return bl}
+// one physics step + safety speed limits
+function step(w,p){w.step();w.forEachRigidBody(r=>{if(!r.isDynamic()||r.isSleeping())return;const v=r.linvel();let x=v.x,y=Math.min(v.y,p.maxUp),z=v.z;const s=Math.hypot(x,y,z);
+ if(s>p.maxSpeed){const k=p.maxSpeed/s;x*=k;y*=k;z*=k}if(y!==v.y||s>p.maxSpeed)r.setLinvel({x,y,z},true);const a=r.angvel(),sa=Math.hypot(a.x,a.y,a.z);if(sa>p.maxSpin){const k=p.maxSpin/sa;r.setAngvel({x:a.x*k,y:a.y*k,z:a.z*k},true)}})}
 function axisOf(q){const x=1-2*(q.y*q.y+q.z*q.z),z=2*(q.x*q.z-q.w*q.y),n=Math.hypot(x,z)||1;return{x:x/n,z:z/n}}
 function hold(b,tx,tz,p){const body=b.body;body.wakeUp();const pos=body.translation(),v=body.linvel(),a=axisOf(body.rotation());const d=(tx-pos.x)*a.x+(tz-pos.z)*a.z;
- const want=Math.max(-p.pullSpeed,Math.min(p.pullSpeed,d*12)),cur=v.x*a.x+v.z*a.z,m=body.mass(),mx=m*p.pullForce*STEP;const imp=Math.max(-mx,Math.min(mx,(want-cur)*m));body.applyImpulse({x:a.x*imp,y:0,z:a.z*imp},true)}
+ const want=Math.max(-p.pullSpeed,Math.min(p.pullSpeed,d*12)),cur=v.x*a.x+v.z*a.z,m=body.mass(),mx=m*p.pullForce*p.gravity*STEP;const imp=Math.max(-mx,Math.min(mx,(want-cur)*m));body.applyImpulse({x:a.x*imp,y:0,z:a.z*imp},true)}
 function checkCollapse(bl,skip,p){const upMin=Math.cos(p.tiltDeg*Math.PI/180);for(const b of bl){if(b===skip||b.gone)continue;const q=b.body.rotation(),pos=b.body.translation();const up=1-2*(q.x*q.x+q.z*q.z);
- if(up<upMin)return{b,why:'tilted '+Math.round(Math.acos(Math.max(-1,Math.min(1,up)))*180/Math.PI)+'°'};if(pos.y<b.layer*H+H/2-H*p.dropLimit)return{b,why:'fell too low'}}return null}
+ if(up<upMin)return{b,why:['tilt',Math.round(Math.acos(Math.max(-1,Math.min(1,up)))*180/Math.PI)]};if(pos.y<b.layer*H+H/2-H*p.dropLimit)return{b,why:['drop']}}return null}
 function isOut(b){const q=b.body.translation();return Math.max(Math.abs(q.x),Math.abs(q.z))>L/2+1.55||q.y<b.layer*H+H/2-H*.8}
 function rebuild(){for(const b of blocks)scene.remove(b.mesh);if(world)world.free();world=makeWorld(P);blocks=makeTower(world,P);
- for(const b of blocks){const tint=new THREE.Color().setHSL(.08,.45,.6+b.hy*.25+(b.fr-P.friction)*.4);b.mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:tint,roughness:.65}));b.mesh.scale.y=b.hy/(H/2);b.mesh.castShadow=b.mesh.receiveShadow=true;b.mesh.userData.b=b;scene.add(b.mesh)}
+ for(const b of blocks){b.tint=new THREE.Color().setHSL(.08,.45,.66+(b.fr-P.friction)*.4);b.mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:b.tint,roughness:.65}));b.mesh.scale.y=b.hy/(H/2);b.mesh.castShadow=b.mesh.receiveShadow=true;b.mesh.userData.b=b;scene.add(b.mesh)}
  held=null;touched=null;collapsedAt=null;outCount=0;sync();status()}
 function sync(){for(const b of blocks){if(b.gone)continue;const p=b.body.translation(),q=b.body.rotation();b.mesh.position.set(p.x,p.y,p.z);b.mesh.quaternion.set(q.x,q.y,q.z,q.w)}}
-function status(c){if(c){$('stBig').textContent='💥 COLLAPSED';$('stBig').style.color='var(--acc)';$('stSub').textContent=`Layer ${c.b.layer+1}: ${c.why} · ${outCount} block(s) removed · click "Rebuild Tower"`}
- else{$('stBig').textContent='Tower is Stable';$('stBig').style.color='var(--good)';$('stSub').textContent=`${outCount} block(s) removed · drag any block to pull it (upper layers are not locked in this test)`}}
+function status(c){if(c){$('stBig').textContent=t('crash');$('stBig').style.color='var(--acc)';$('stSub').textContent=t('crashSub',c.b.layer+1,c.why[0]==='tilt'?t('tilt',c.why[1]):t('drop'),outCount)}
+ else{$('stBig').textContent=world?t('ok'):t('loading');$('stBig').style.color='var(--good)';$('stSub').textContent=world?t('okSub',outCount):''}}
 
-/* drag */
+/* ---------- drag ---------- */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let drag=null;
 function pick(e){ndc.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(ndc,cam);const h=ray.intersectObjects(blocks.filter(b=>!b.gone).map(b=>b.mesh))[0];return h?h.object.userData.b:null}
 function scr(v){const p=v.clone().project(cam);return{x:(p.x+1)/2*innerWidth,y:(1-p.y)/2*innerHeight}}
-cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=pick(e);if(!b)return;controls.enabled=false;cv.setPointerCapture(e.pointerId);
- const q=b.mesh.quaternion,a=new THREE.Vector3(1,0,0).applyQuaternion(q).setY(0).normalize(),c0=b.mesh.position.clone(),s0=scr(c0),s1=scr(c0.clone().add(a)),sv={x:s1.x-s0.x,y:s1.y-s0.y};
- drag={b,a,c0,mx:e.clientX,my:e.clientY,sv,len2:sv.x*sv.x+sv.y*sv.y};held={b,tx:c0.x,tz:c0.z};touched=b},{capture:true});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.mx,dy=e.clientY-drag.my;let s;if(drag.len2>225)s=(dx*drag.sv.x+dy*drag.sv.y)/drag.len2;else s=dy/60;s=Math.max(-5,Math.min(5,s));held.tx=drag.c0.x+drag.a.x*s;held.tz=drag.c0.z+drag.a.z*s});
+cv.addEventListener('pointerdown',e=>{if(e.button!==0||!world)return;const b=pick(e);if(!b)return;controls.enabled=false;cv.setPointerCapture(e.pointerId);
+ const a=new THREE.Vector3(1,0,0).applyQuaternion(b.mesh.quaternion).setY(0).normalize(),c0=b.mesh.position.clone(),s0=scr(c0),s1=scr(c0.clone().add(a)),sv={x:s1.x-s0.x,y:s1.y-s0.y};
+ drag={a,c0,mx:e.clientX,my:e.clientY,sv,len2:sv.x*sv.x+sv.y*sv.y};held={b,tx:c0.x,tz:c0.z};touched=b},{capture:true});
+cv.addEventListener('pointermove',e=>{if(!drag||!held)return;const dx=e.clientX-drag.mx,dy=e.clientY-drag.my;let s=drag.len2>225?(dx*drag.sv.x+dy*drag.sv.y)/drag.len2:dy/60;s=Math.max(-5,Math.min(5,s));held.tx=drag.c0.x+drag.a.x*s;held.tz=drag.c0.z+drag.a.z*s});
 const end=()=>{drag=null;held=null;controls.enabled=true};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 
-/* auto test (separate worlds, chunked so the page stays responsive) */
-let testing=false;
-$('bTest').onclick=async()=>{if(testing)return;testing=true;$('bTest').disabled=true;const N=+$('nTrials').value;const r={out:0,stuck:0,collapse:0,ticks:[]};const p={...P};
- for(let k=0;k<N;k++){const w=makeWorld(p),bl=makeTower(w,p);const layer=1+Math.floor(Math.random()*(LAYERS-3)),slot=Math.floor(Math.random()*3);const b=bl.find(x=>x.layer===layer&&x.slot===slot);
-  const p0=b.body.translation(),a=axisOf(b.body.rotation()),dir=Math.random()<.5?1:-1;let res='stuck',t=0;
-  for(;t<420;t++){hold(b,p0.x+a.x*4*dir,p0.z+a.z*4*dir,p);w.step();if(checkCollapse(bl,b,p)){res='collapse';break}if(isOut(b)){res='out';break}}
-  r[res]++;if(res==='out')r.ticks.push(t);w.free();
-  $('test').textContent=`Running ${k+1}/${N}…`;await new Promise(f=>setTimeout(f,0))}
- const pc=x=>Math.round(x/N*100);const avg=r.ticks.length?(r.ticks.reduce((a,b)=>a+b,0)/r.ticks.length/120).toFixed(1):'-';
+/* ---------- auto test ---------- */
+let testing=false,lastTest=null;
+function showTest(r){const N=r.n,pc=x=>Math.round(x/N*100),avg=r.ticks.length?(r.ticks.reduce((a,b)=>a+b,0)/r.ticks.length*STEP).toFixed(1):'-';
  $('tBar').innerHTML=`<i style="width:${pc(r.out)}%;background:var(--good)"></i><i style="width:${pc(r.stuck)}%;background:#8a9aa0"></i><i style="width:${pc(r.collapse)}%;background:var(--acc)"></i>`;
- $('test').textContent=`Successfully pulled: ${r.out} (${pc(r.out)}%) · average ${avg}s\nStuck (did not move): ${r.stuck} (${pc(r.stuck)}%)\nTower collapsed: ${r.collapse} (${pc(r.collapse)}%)\nSuggestion: gameplay tends to feel engaging when around 40–60% of pulls succeed and 10–25% cause a collapse.`;
- testing=false;$('bTest').disabled=false};
+ $('test').textContent=t('res',r.out,pc(r.out),avg,r.stuck,pc(r.stuck),r.collapse,pc(r.collapse))}
+$('bTest').onclick=async()=>{if(testing||!world)return;testing=true;$('bTest').disabled=true;const N=+$('nTrials').value;const r={n:N,out:0,stuck:0,collapse:0,ticks:[]};const p={...P};
+ for(let k=0;k<N;k++){const w=makeWorld(p),bl=makeTower(w,p);const layer=1+Math.floor(Math.random()*(LAYERS-3)),slot=Math.floor(Math.random()*3);const b=bl.find(x=>x.layer===layer&&x.slot===slot);
+  const p0=b.body.translation(),a=axisOf(b.body.rotation()),dir=Math.random()<.5?1:-1;let res='stuck',tk=0;
+  for(;tk<840;tk++){hold(b,p0.x+a.x*4*dir,p0.z+a.z*4*dir,p);step(w,p);if(checkCollapse(bl,b,p)){res='collapse';break}if(isOut(b)){res='out';break}}
+  r[res]++;if(res==='out')r.ticks.push(tk);w.free();$('test').textContent=t('running',k+1,N);await new Promise(f=>setTimeout(f,0))}
+ lastTest=r;showTest(r);testing=false;$('bTest').disabled=false};
 
-/* UI */
+/* ---------- buttons ---------- */
 $('bRebuild').onclick=rebuild;
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{P={...PRESETS[b.dataset.preset]};renderSliders();save();rebuild()});
-$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('bCopy').textContent='Copied!'}catch(e){$('out').select();$('bCopy').textContent='Select the text, then press Ctrl+C'}setTimeout(()=>$('bCopy').textContent='Copy',1500)};
-$('bLoad').onclick=()=>{const m=$('inp').value.match(/\{[\s\S]*\}/);if(!m)return;try{const o=JSON.parse(m[0].replace(/([{,])\s*([a-zA-Z]+)\s*:/g,'$1"$2":'));P={...DEF,...o};renderSliders();save();rebuild()}catch(e){$('inp').value='Could not parse this line'}};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('bCopy').textContent=t('copied')}catch(e){$('out').select();$('bCopy').textContent=t('copyFail')}setTimeout(()=>$('bCopy').textContent=t('copy'),1500)};
+$('bLoad').onclick=()=>{const m=$('inp').value.match(/\{[\s\S]*\}/);if(!m)return;try{const o=JSON.parse(m[0].replace(/([{,])\s*([a-zA-Z]+)\s*:/g,'$1"$2":'));P={...DEF,...o};renderSliders();save();rebuild()}catch(e){$('inp').value=t('loadErr')}};
 $('bMin').onclick=()=>{$('panel').classList.toggle('min');$('bMin').textContent=$('panel').classList.contains('min')?'+':'–'};
 
-await RAPIER.init();renderSliders();save();rebuild();
+applyLang();save();
+await RAPIER.init();rebuild();
 const clock=new THREE.Clock();
 (function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);acc+=dt;let n=0;
- while(acc>=STEP&&n<6){if(held&&!held.b.gone)hold(held.b,held.tx,held.tz,P);world.step();acc-=STEP;n++}if(n>=6)acc=0;
+ while(acc>=STEP&&n<10){if(held&&!held.b.gone)hold(held.b,held.tx,held.tz,P);step(world,P);acc-=STEP;n++}if(n>=10)acc=0;
  if(touched&&!touched.gone&&isOut(touched)){touched.gone=true;world.removeRigidBody(touched.body);scene.remove(touched.mesh);world.forEachRigidBody(r=>r.wakeUp());if(held&&held.b===touched)held=null;touched=null;outCount++;if(!collapsedAt)status()}
+ for(const b of blocks)if(!b.gone&&b.body.translation().y<-15){b.gone=true;world.removeRigidBody(b.body);scene.remove(b.mesh)}
  sync();if(!collapsedAt){const c=checkCollapse(blocks,touched,P);if(c){collapsedAt=c;status(c)}}
- for(const b of blocks)if(!b.gone)b.mesh.material.emissive.set(held&&held.b===b?'#ff6b57':collapsedAt&&collapsedAt.b===b?'#ff0000':'#000').multiplyScalar(held&&held.b===b?.5:collapsedAt&&collapsedAt.b===b?.6:0);
+ const showL=$('cLoose').checked;
+ for(const b of blocks){if(b.gone)continue;const m=b.mesh.material;m.color.set(showL&&b.loose?'#7fd89a':b.tint);
+  if(held&&held.b===b)m.emissive.set('#ff6b57').multiplyScalar(.5);else if(collapsedAt&&collapsedAt.b===b)m.emissive.set('#ff0000').multiplyScalar(.6);else m.emissive.set('#000')}
  controls.update();renderer.render(scene,cam)})();
 </script>
 </body>
